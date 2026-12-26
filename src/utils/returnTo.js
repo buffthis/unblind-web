@@ -6,6 +6,9 @@ export function sanitizeReturnTo(value) {
   try {
     const url = new URL(value, window.location.origin);
     if (url.origin !== window.location.origin) return null;
+    // '/.//host' stays on this origin but resolves to the path '//host', which the
+    // next reader of the result would take for another site.
+    if (url.pathname.startsWith('//')) return null;
     return url.pathname + url.search + url.hash;
   } catch {
     return null;

@@ -19,6 +19,15 @@ describe('sanitizeReturnTo', () => {
     expect(sanitizeReturnTo('/\\evil.example')).toBeNull();
     expect(sanitizeReturnTo(null)).toBeNull();
   });
+
+  it.each([
+    '/.//evil.example',
+    '/a/..//evil.example',
+    '/%2e//evil.example',
+    '/.\\\\evil.example',
+  ])('정리하면 protocol-relative가 되는 경로를 거부한다: %s', (value) => {
+    expect(sanitizeReturnTo(value)).toBeNull();
+  });
 });
 
 describe('pending returnTo', () => {
