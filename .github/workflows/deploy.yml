@@ -78,6 +78,24 @@ jobs:
           key: ${{ secrets.SSH_PRIVATE_KEY }}
           script: |
             set -e
+            live=/var/www/react-app
+            staging=/var/www/react-app-staging
+            # A tab opened before this deploy, or a browser that cached the old index.html, still
+            # asks for the old release's chunks. Keep each chunk for 30 days after the last
+            # release that shipped it. own-assets lists what a release shipped itself; it sits
+            # outside build/, the only folder nginx serves.
+            ls $staging/build/assets > $staging/own-assets
+            if [ -d $live/build/assets ]; then
+              # Only the first deploy with this step finds no list
+              [ -f $live/own-assets ] || ls $live/build/assets > $live/own-assets
+              (
+                cd $live/build/assets
+                xargs touch -c < $live/own-assets
+                for chunk in $(find . -type f -mtime -30); do
+                  [ -e $staging/build/assets/$chunk ] || cp -p $chunk $staging/build/assets/
+                done
+              )
+            fi
             sudo rm -rf /var/www/react-app-previous
             if [ -d /var/www/react-app ]; then
               sudo mv /var/www/react-app /var/www/react-app-previous
