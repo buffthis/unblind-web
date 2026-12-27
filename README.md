@@ -7,7 +7,7 @@
 - 👥 **사용자 목록** — 커서 기반 무한 스크롤 (`/users`)
 - 🪪 **사용자 포트폴리오** — 소개 / 경력 / 스킬 / 프로젝트 / 포스트 섹션 (`/:username`)
 - 📝 **포스트 피드 & 상세** — 마크다운 렌더링, 외부 블로그 연동 (`/posts`, `/posts/:postId`)
-- 🔐 **로그인** — 세션 쿠키 기반 인증 + Google 소셜 로그인 (`/login`)
+- 🔐 **로그인** — BUFFTHIS의 로그인 서비스인 identity에서 로그인 (`/login`), 처음 온 사람은 사용자 이름을 정하고 가입 (`/signup`)
 
 ## Tech Stack
 
@@ -35,7 +35,7 @@
 │   │   ├── cards/        # ProfileCard, PostCard, TechCard, HistoryCardItem
 │   │   ├── common/       # 범용 컴포넌트 (Avatar, Section, Loading 등)
 │   │   └── header/       # 헤더, 프로필 드롭다운, 로그인 버튼
-│   ├── contexts/         # AuthContext (세션 복원/로그인/로그아웃)
+│   ├── contexts/         # AuthContext (세션 복원/로그아웃)
 │   ├── hooks/            # useUser, usePost(s), useInfiniteScroll 등
 │   ├── pages/            # 라우트 단위 페이지
 │   ├── styles/           # 디자인 토큰, 테마, 조합 스타일 (STYLE_GUIDE.md 참고)

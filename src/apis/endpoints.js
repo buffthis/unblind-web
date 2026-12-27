@@ -5,6 +5,7 @@ export const ENDPOINTS = {
   IMAGE_UPLOAD: '/images/uploads',
   DATA_FILES: '/data-files',
   USERS: {
+    ROOT: '/users',
     BY_ID: (id) => `/users/${encodeURIComponent(id)}`,
     BY_USERNAME: (username) =>
       `/users/by-username/${encodeURIComponent(username)}`,

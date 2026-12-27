@@ -30,6 +30,19 @@ describe('sanitizeReturnTo', () => {
   });
 });
 
+describe('로그인 화면으로 돌아가지 않기', () => {
+  it.each(['/login', '/login?returnTo=%2Fposts', '/signup', '/signup#a'])(
+    '로그인 자체의 화면은 돌아갈 곳으로 받지 않는다: %s',
+    (value) => {
+      expect(sanitizeReturnTo(value)).toBeNull();
+    }
+  );
+
+  it('이름이 비슷한 사용자 프로필은 받는다', () => {
+    expect(sanitizeReturnTo('/login-expert')).toBe('/login-expert');
+  });
+});
+
 describe('pending returnTo', () => {
   afterEach(() => {
     window.sessionStorage.clear();

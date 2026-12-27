@@ -1,3 +1,6 @@
+// The pages of the login itself. Coming back to one of them after a login leads nowhere.
+export const AUTH_PATHS = ['/login', '/signup'];
+
 // returnTo is limited to in-app paths; accepting any URL would make it an open redirect.
 // Judge by the origin of the resolved URL rather than by string checks, so that
 // protocol-relative tricks such as '//' or '/\' are caught too.
@@ -9,14 +12,15 @@ export function sanitizeReturnTo(value) {
     // '/.//host' stays on this origin but resolves to the path '//host', which the
     // next reader of the result would take for another site.
     if (url.pathname.startsWith('//')) return null;
+    if (AUTH_PATHS.includes(url.pathname)) return null;
     return url.pathname + url.search + url.hash;
   } catch {
     return null;
   }
 }
 
-// Google login leaves the app for the API and Google, and the API always sends the
-// browser back to a fixed URL, so the query string cannot carry returnTo across it.
+// A login leaves the app for the API and identity, and the API always sends the browser
+// back to a fixed URL, so the query string cannot carry returnTo across it.
 // sessionStorage survives that round trip because it is scoped to this tab and origin.
 const STORAGE_KEY = 'auth.pendingReturnTo';
 

@@ -38,10 +38,9 @@ export default function useProfileDropdown() {
     navigate('/posts/new');
   };
 
-  const handleLogout = async () => {
+  const handleLogout = () => {
     setIsDropdownOpen(false);
-    await logout();
-    navigate('/');
+    logout();
   };
 
   return {

@@ -5,8 +5,8 @@ import App from './App';
 
 vi.mock('@apis/authApi', () => ({
   fetchMe: vi.fn().mockResolvedValue(null),
-  login: vi.fn(),
   logout: vi.fn(),
+  signUp: vi.fn(),
 }));
 
 vi.mock('@apis/userApi', () => ({
@@ -47,6 +47,15 @@ describe('App', () => {
       PAGE_LOAD
     );
     expect(screen.getByText('테스터')).toBeInTheDocument();
+  });
+
+  it('/signup에는 사용자 프로필이 아니라 가입 화면을 렌더링한다', async () => {
+    window.history.pushState({}, '', '/signup');
+    render(<App />);
+
+    expect(
+      await screen.findByLabelText('사용자 이름', {}, PAGE_LOAD)
+    ).toBeInTheDocument();
   });
 
   it('알 수 없는 다중 세그먼트 경로에는 404 페이지를 렌더링한다', async () => {

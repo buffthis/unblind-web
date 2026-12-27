@@ -27,11 +27,12 @@ const PostEditorPage = lazy(() => import('@pages/PostEditorPage'));
 const WipDemoPage = lazy(() => import('@pages/WipDemoPage'));
 const SeriesPage = lazy(() => import('@pages/SeriesPage'));
 const SeriesEditorPage = lazy(() => import('@pages/SeriesEditorPage'));
+const SignupPage = lazy(() => import('@pages/SignupPage'));
 const SeriesPreviewPage = import.meta.env.DEV
   ? lazy(() => import('@pages/SeriesPreviewPage'))
   : null;
 
-// Google login always lands on '/'. While a stashed page is being restored, hold
+// A login always lands on '/'. While a stashed page is being restored, hold
 // here instead of redirecting, or /users would flash before the restore.
 function RootRedirect() {
   const { restoringReturnTo } = useAuth();
@@ -54,6 +55,7 @@ function App() {
                     <Routes>
                       <Route path="/" element={<RootRedirect />} />
                       <Route path="/login" element={<LoginPage />} />
+                      <Route path="/signup" element={<SignupPage />} />
                       <Route path="/users" element={<UserListPage />} />
                       <Route path="/posts" element={<PostListPage />} />
                       {SERIES_ENABLED && (
