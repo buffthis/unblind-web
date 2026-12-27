@@ -271,7 +271,11 @@ export default function PostPage() {
   const authorUsername = post?.author?.name ? post.author.username : undefined;
   const { user: authorProfile } = useUser(authorUsername);
   const articleRef = useRef(null);
-  const content = post?.content || '';
+  // The loading logo can stay up for a moment after the post has arrived.
+  const articleShown = !waiting && post != null;
+  // Stays empty until then, because the headings are read from the rendered article
+  // when the content changes.
+  const content = (articleShown && post.content) || '';
   // The API sends a work-in-progress body only to its author; everyone else gets null.
   const withheld = Boolean(post?.wip) && post?.content == null;
   const headings = useArticleHeadings(articleRef, content);
@@ -284,7 +288,6 @@ export default function PostPage() {
   // It runs after the article is in the DOM but before it is painted, since
   // only then can a #hash be checked against the heading ids.
   const [entranceFor, setEntranceFor] = useState(null);
-  const articleShown = !waiting && post != null;
   useLayoutEffect(() => {
     if (!articleShown) return;
     setEntranceFor((current) =>

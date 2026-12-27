@@ -1,8 +1,9 @@
+import { SHOW_AFTER, SHOW_AT_LEAST } from '@components/common/loadingRun';
 import { useAuth } from '@contexts/AuthContext';
 import usePost from '@hooks/usePost';
 import useUser from '@hooks/useUser';
 import theme from '@styles/theme/theme';
-import { render, screen, within } from '@testing-library/react';
+import { act, render, screen, within } from '@testing-library/react';
 import React from 'react';
 import { HelmetProvider } from 'react-helmet-async';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
@@ -38,24 +39,28 @@ const profile = (user = {}) => ({
   error: false,
 });
 
-function renderPage() {
-  return render(
-    <HelmetProvider>
-      <ThemeProvider theme={theme}>
-        <MemoryRouter initialEntries={['/posts/3']}>
-          <Routes>
-            <Route path="/posts/:postId" element={<PostPage />} />
-          </Routes>
-        </MemoryRouter>
-      </ThemeProvider>
-    </HelmetProvider>
-  );
-}
+const page = () => (
+  <HelmetProvider>
+    <ThemeProvider theme={theme}>
+      <MemoryRouter initialEntries={['/posts/3']}>
+        <Routes>
+          <Route path="/posts/:postId" element={<PostPage />} />
+        </Routes>
+      </MemoryRouter>
+    </ThemeProvider>
+  </HelmetProvider>
+);
+
+const renderPage = () => render(page());
 
 beforeEach(() => {
   usePost.mockReset();
   useUser.mockReset().mockReturnValue(profile());
   useAuth.mockReturnValue({ user: null, loading: false });
+});
+
+afterEach(() => {
+  vi.useRealTimers();
 });
 
 describe('PostPage', () => {
@@ -268,6 +273,22 @@ describe('PostPage', () => {
     expect(
       await screen.findByRole('navigation', { name: '목차', hidden: true })
     ).toBeInTheDocument();
+    expect(
+      screen.getByRole('link', { name: '소개', hidden: true })
+    ).toBeInTheDocument();
+  });
+
+  it('builds the table of contents when the post arrives behind the loading logo', () => {
+    vi.useFakeTimers();
+    usePost.mockReturnValue({ post: null, loading: true });
+    const { rerender } = renderPage();
+    act(() => vi.advanceTimersByTime(SHOW_AFTER + 100));
+
+    usePost.mockReturnValue({ post: basePost, loading: false });
+    rerender(page());
+    expect(screen.getByRole('status', { name: '로딩 중' })).toBeInTheDocument();
+    act(() => vi.advanceTimersByTime(SHOW_AT_LEAST));
+
     expect(
       screen.getByRole('link', { name: '소개', hidden: true })
     ).toBeInTheDocument();
