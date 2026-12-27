@@ -87,6 +87,16 @@ describe('SignupPage', () => {
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
   });
 
+  it('lets somebody who used the wrong account log out', () => {
+    const logout = vi.fn();
+    renderAt('/signup', { logout });
+
+    fireEvent.click(screen.getByRole('button', { name: '로그아웃' }));
+
+    expect(logout).toHaveBeenCalledOnce();
+    expect(signUp).not.toHaveBeenCalled();
+  });
+
   it('has nothing to ask somebody who is signed in', () => {
     renderAt('/signup', { user: { id: 1 } });
 

@@ -59,10 +59,27 @@ const Hint = styled.p`
   overflow-wrap: anywhere;
 `;
 
+const OtherAccount = styled.p`
+  font-size: ${({ theme }) => theme.fontSizes.sm};
+  color: ${({ theme }) => theme.colors.secondary};
+  text-align: center;
+  margin: 24px 0 0;
+`;
+
+const LogoutButton = styled.button`
+  padding: 0;
+  font: inherit;
+  color: inherit;
+  text-decoration: underline;
+  background: none;
+  border: none;
+  cursor: pointer;
+`;
+
 // Somebody who logged in at identity for the first time picks a username here. The API knows
 // from the session who it is and creates the account only now.
 function SignupPage() {
-  const { user, loading } = useAuth();
+  const { user, loading, logout } = useAuth();
   const [searchParams] = useSearchParams();
   const [username, setUsername] = useState('');
   const [name, setName] = useState('');
@@ -138,6 +155,14 @@ function SignupPage() {
           </AuthButton>
           {error && <ErrorMessage role="alert">{error}</ErrorMessage>}
         </form>
+        {/* identity remembers the person for days, so logging in again would lead back here */}
+        <OtherAccount>
+          이미 계정이 있다면{' '}
+          <LogoutButton type="button" onClick={logout}>
+            로그아웃
+          </LogoutButton>
+          한 뒤 그 계정으로 로그인해 주세요.
+        </OtherAccount>
       </AuthCard>
     </AuthPage>
   );
