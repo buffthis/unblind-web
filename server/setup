@@ -1,0 +1,61 @@
+#!/bin/bash
+# Oracle server in Chuncheon: copy this folder there and run `sudo ./setup`.
+#
+# Turns a plain Ubuntu 24.04 server into the one that serves unblind.kr and passes requests for
+# api.unblind.kr on. It can be run again after a change to the files beside it. Nothing on the
+# server has to be backed up: if Oracle takes the free server back, run this on a new one, point
+# the DNS records at it, and the site is back.
+set -euo pipefail
+cd "$(dirname "$0")"
+
+# The server has 1 GB of memory
+if [ ! -f /swapfile ]; then
+  fallocate -l 2G /swapfile
+  chmod 600 /swapfile
+  mkswap /swapfile >/dev/null
+  swapon /swapfile
+  echo '/swapfile none swap sw 0 0' >> /etc/fstab
+fi
+
+# https://caddyserver.com/docs/install#debian-ubuntu-raspbian
+if ! command -v caddy >/dev/null; then
+  apt-get install -y -q debian-keyring debian-archive-keyring apt-transport-https curl rsync
+  curl -1sLf https://dl.cloudsmith.io/public/caddy/stable/gpg.key \
+    | gpg --batch --yes --dearmor -o /usr/share/keyrings/caddy-stable-archive-keyring.gpg
+  curl -1sLf https://dl.cloudsmith.io/public/caddy/stable/debian.deb.txt \
+    > /etc/apt/sources.list.d/caddy-stable.list
+  chmod o+r /usr/share/keyrings/caddy-stable-archive-keyring.gpg /etc/apt/sources.list.d/caddy-stable.list
+  apt-get update -q
+  apt-get install -y -q caddy
+fi
+
+# Ubuntu installs its own security updates by itself; this adds Caddy's repository to them
+echo 'Unattended-Upgrade::Origins-Pattern { "origin=cloudsmith/caddy/stable"; };' \
+  > /etc/apt/apt.conf.d/52unattended-upgrades-caddy
+
+# Oracle's Ubuntu image rejects everything but SSH. The file is for the next boot; Docker adds
+# rules of its own at run time, so saving the running rules would store those too.
+web_rule=(INPUT -p tcp -m state --state NEW -m multiport --dports 80,443 -j ACCEPT)
+if ! grep -qxF -- "-A ${web_rule[*]}" /etc/iptables/rules.v4; then
+  sed -i "/^-A INPUT -j REJECT/i -A ${web_rule[*]}" /etc/iptables/rules.v4
+fi
+if ! iptables -C "${web_rule[@]}" 2>/dev/null; then
+  reject_at=$(iptables -L INPUT --line-numbers -n | awk '$2 == "REJECT" {print $1; exit}')
+  iptables -I INPUT "$reject_at" "${web_rule[@]:1}"
+fi
+
+id unblind-web >/dev/null 2>&1 || useradd --system --home-dir /srv/unblind-web --shell /usr/sbin/nologin unblind-web
+install -d -o unblind-web -g unblind-web -m 755 /srv/unblind-web
+
+install -m 755 pull-web-release /usr/local/bin/pull-web-release
+install -m 644 pull-web-release.service pull-web-release.timer /etc/systemd/system/
+systemctl daemon-reload
+
+caddy validate --config Caddyfile --adapter caddyfile >/dev/null 2>&1 || {
+  caddy validate --config Caddyfile --adapter caddyfile
+  exit 1
+}
+install -m 644 Caddyfile /etc/caddy/Caddyfile
+systemctl enable --now caddy
+systemctl reload caddy
+systemctl enable --now pull-web-release.timer

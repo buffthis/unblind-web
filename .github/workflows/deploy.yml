@@ -1,21 +1,25 @@
-name: Deploy React to Instance
+name: Deploy
 
+# Publishes every build of main in the GitHub release "live". The server's firewall keeps SSH
+# closed to GitHub, so the server fetches the build itself, once a minute (server/pull-web-release).
 on:
   push:
     branches:
       - main
 
-# Every run swaps the same staging and live folders on the instance, so two runs
-# at once can move each other's files away. A running deploy always finishes; a
-# newer push replaces any run still waiting, so only the latest one deploys next.
+# Every run replaces the same files in the release, so two runs at once could mix two builds.
+# A running deploy always finishes; a newer push replaces any run still waiting, so only the
+# latest one deploys next.
 concurrency:
   group: deploy-production
   cancel-in-progress: false
 
+permissions:
+  contents: write
+
 jobs:
   deploy:
     runs-on: ubuntu-latest
-    environment: GCP-APPLE
 
     steps:
       - name: Checkout Repository
@@ -46,60 +50,27 @@ jobs:
           VITE_SERIES_ENABLED: 'true'
           VITE_GA_MEASUREMENT_ID: G-MR8ZZZV7BP
 
-      # 기존 사이트를 지우기 전에 새 빌드를 스테이징 디렉토리에 먼저 올리고,
-      # 마지막에 디렉토리 교체로 반영한다 (다운타임 최소화, 업로드 실패 시 기존 사이트 유지).
-      - name: Prepare Staging Directory
-        uses: appleboy/ssh-action@v1.2.2
-        with:
-          host: ${{ secrets.INSTANCE_IP }}
-          username: ${{ secrets.USERNAME }}
-          key: ${{ secrets.SSH_PRIVATE_KEY }}
-          script: |
-            set -e
-            sudo rm -rf /var/www/react-app-staging
-            sudo mkdir -p /var/www/react-app-staging
-            sudo chown -R $USER:$USER /var/www/react-app-staging
-            sudo chmod -R 755 /var/www/react-app-staging
+      - name: Publish the build
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          tar -czf build.tar.gz -C build .
+          sha256sum build.tar.gz | cut -d' ' -f1 > build.sha256
+          gh release view live > /dev/null 2>&1 || gh release create live --title 'Live build' --notes ''
+          # The checksum goes last: the server starts a download when the checksum has changed
+          gh release upload live build.tar.gz --clobber
+          gh release upload live build.sha256 --clobber
+          gh release edit live --notes "The build online at https://unblind.kr, made from $GITHUB_SHA"
 
-      - name: Upload Build Files to Staging
-        uses: appleboy/scp-action@v0.1.7
-        with:
-          host: ${{ secrets.INSTANCE_IP }}
-          username: ${{ secrets.USERNAME }}
-          key: ${{ secrets.SSH_PRIVATE_KEY }}
-          source: 'build/*'
-          target: '/var/www/react-app-staging/'
-
-      - name: Activate New Release
-        uses: appleboy/ssh-action@v1.2.2
-        with:
-          host: ${{ secrets.INSTANCE_IP }}
-          username: ${{ secrets.USERNAME }}
-          key: ${{ secrets.SSH_PRIVATE_KEY }}
-          script: |
-            set -e
-            live=/var/www/react-app
-            staging=/var/www/react-app-staging
-            # A tab opened before this deploy, or a browser that cached the old index.html, still
-            # asks for the old release's chunks. Keep each chunk for 30 days after the last
-            # release that shipped it. own-assets lists what a release shipped itself; it sits
-            # outside build/, the only folder nginx serves.
-            ls $staging/build/assets > $staging/own-assets
-            if [ -d $live/build/assets ]; then
-              # Only the first deploy with this step finds no list
-              [ -f $live/own-assets ] || ls $live/build/assets > $live/own-assets
-              (
-                cd $live/build/assets
-                xargs touch -c < $live/own-assets
-                for chunk in $(find . -type f -mtime -30); do
-                  [ -e $staging/build/assets/$chunk ] || cp -p $chunk $staging/build/assets/
-                done
-              )
+      # index.html names the hashed files of its build, so equal pages mean equal builds
+      - name: Wait until the site serves this build
+        run: |
+          for _ in $(seq 40); do
+            if curl -fsS --max-time 10 https://unblind.kr/ | cmp -s - build/index.html; then
+              echo "https://unblind.kr serves $GITHUB_SHA"
+              exit 0
             fi
-            sudo rm -rf /var/www/react-app-previous
-            if [ -d /var/www/react-app ]; then
-              sudo mv /var/www/react-app /var/www/react-app-previous
-            fi
-            sudo mv /var/www/react-app-staging /var/www/react-app
-            sudo systemctl reload nginx
-            echo "✅ Deployment complete!"
+            sleep 5
+          done
+          echo "https://unblind.kr still serves another build. On the server: journalctl -u pull-web-release" >&2
+          exit 1

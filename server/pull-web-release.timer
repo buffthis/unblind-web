@@ -1,0 +1,10 @@
+# Oracle server in Chuncheon: /etc/systemd/system/pull-web-release.timer
+[Unit]
+Description=Look for a new unblind-web build every minute
+
+[Timer]
+OnCalendar=minutely
+AccuracySec=5s
+
+[Install]
+WantedBy=timers.target

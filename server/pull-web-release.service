@@ -1,0 +1,15 @@
+# Oracle server in Chuncheon: /etc/systemd/system/pull-web-release.service
+[Unit]
+Description=Put the newest unblind-web build online
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=oneshot
+User=unblind-web
+ExecStart=/usr/local/bin/pull-web-release
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+ReadWritePaths=/srv/unblind-web

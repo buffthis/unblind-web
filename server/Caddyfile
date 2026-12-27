@@ -1,0 +1,54 @@
+# Oracle server in Chuncheon: /etc/caddy/Caddyfile
+#
+# Serves the web app and passes API requests on to the API in Helsinki. Caddy gets and renews the
+# certificates for these names by itself.
+{
+	# HTTP/3 needs UDP port 443, which the server's firewall keeps closed
+	servers {
+		protocols h1 h2
+	}
+}
+
+unblind.kr {
+	root /srv/unblind-web/site
+	encode
+
+	# Vite puts a hash of the content in these names, so a file never changes. A name that is not
+	# there answers 404: index.html in place of a script is an error the app cannot recover from.
+	handle /assets/* {
+		@exists file
+		header @exists Cache-Control "public, max-age=31536000, immutable"
+		file_server
+	}
+
+	# Everything else keeps its name from one release to the next, so browsers have to ask each time
+	handle {
+		header Cache-Control no-cache
+		try_files {path} /index.html
+		file_server
+	}
+}
+
+www.unblind.kr {
+	redir https://unblind.kr{uri} permanent
+}
+
+api.unblind.kr {
+	reverse_proxy https://62.238.6.191 {
+		# For an https upstream Caddy would send the address above as Host
+		header_up Host api.unblind.kr
+		transport http {
+			tls_server_name api-origin.unblind.kr
+		}
+
+		# Asks the API once a minute, which keeps the connection to Helsinki open between visitors.
+		# Opening a new one takes two more round trips of 0.25 seconds each. There is no second API
+		# to switch to, so failed checks must not take this one out of service.
+		health_uri /actuator/health/readiness
+		health_interval 1m
+		health_fails 1000000
+		health_headers {
+			Host api.unblind.kr
+		}
+	}
+}

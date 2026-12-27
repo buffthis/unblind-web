@@ -27,6 +27,7 @@
 .
 ├── index.html            # Vite 엔트리 HTML
 ├── public/               # 정적 파일 (로고, manifest, sitemap 등)
+├── server/               # 운영 서버의 설정과 배포 스크립트
 ├── src/
 │   ├── apis/             # axios 클라이언트, 도메인별 API (auth/user/post)
 │   ├── assets/           # 정적 데이터 (소셜 링크, 이미지 URL)
@@ -96,9 +97,21 @@ Node 26의 실험적 전역 Web Storage가 jsdom의 localStorage와 충돌하는
 
 ## Deployment
 
-`main` 브랜치 push 시 GitHub Actions가 빌드 후 인스턴스에 배포합니다
-(`.github/workflows/deploy.yml`). PR에는 lint/test/build를 검증하는 CI가 실행됩니다
-(`.github/workflows/ci.yml`).
+`main` 브랜치에 push하면 GitHub Actions(`.github/workflows/deploy.yml`)가 lint와 테스트를
+통과한 빌드를 GitHub 릴리스 `live`에 올립니다. 서버는 1분마다 이 릴리스를 확인하고, 새 빌드가
+있으면 받아서 반영합니다(`server/pull-web-release`). 워크플로는 https://unblind.kr 이 새 빌드로
+바뀐 것까지 확인한 뒤에 성공으로 끝납니다. 이전 버전으로 되돌리려면 `git revert`한 커밋을
+push합니다.
+
+PR에는 lint/test/build를 검증하는 CI가 실행됩니다(`.github/workflows/ci.yml`).
+
+### Server
+
+춘천 Oracle 서버(Ubuntu 24.04)에서 Caddy가 `unblind.kr`의 파일을 제공하고, `api.unblind.kr`로 온
+요청을 헬싱키의 API 서버로 전달합니다. 서버 설정은 모두 `server/` 폴더에 있습니다.
+
+GitHub Actions는 `server/` 폴더의 변경을 서버에 반영하지 않습니다. 설정을 고치거나 서버를 새로
+만들었을 때는 이 폴더를 서버에 복사하고, 그 안에서 `sudo ./setup`을 실행합니다.
 
 ## Live Demo
 

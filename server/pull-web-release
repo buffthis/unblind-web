@@ -1,0 +1,41 @@
+#!/bin/bash
+# Oracle server in Chuncheon: /usr/local/bin/pull-web-release
+#
+# Puts the newest build online. deploy.yml publishes every build in the GitHub release "live".
+# Oracle's firewall keeps SSH closed to GitHub, so GitHub cannot copy the files here; this script
+# fetches them instead. pull-web-release.timer runs it every minute, and it does nothing while the
+# published build is the one already online.
+set -euo pipefail
+
+URL=${1:-https://github.com/buffthis/unblind-web/releases/download/live}
+KEEP_DAYS=30
+
+cd /srv/unblind-web
+
+sum=$(curl -fsSL --max-time 20 "$URL/build.sha256")
+[ "$sum" != "$(cat online.sha256 2>/dev/null || true)" ] || exit 0
+
+curl -fsSL --max-time 300 -o build.tar.gz "$URL/build.tar.gz"
+echo "$sum  build.tar.gz" | sha256sum --check --quiet
+
+rm -rf next
+mkdir next
+tar -xzf build.tar.gz -C next
+test -s next/index.html
+
+# A tab opened before this release still asks for the chunks of the release it came from. Each
+# chunk stays for 30 days after the last release that shipped it goes offline.
+mkdir -p site/assets
+if [ -f online.assets ]; then
+  (cd site/assets && xargs -r touch -c -- < ../../online.assets)
+fi
+cp next/assets/* site/assets/
+find site/assets -type f -mtime +"$KEEP_DAYS" -delete
+ls next/assets > online.assets
+
+# Last, so index.html never names a chunk that is not there yet. Compared by content: every
+# index.html has the same size, because only the hashes in it change.
+rsync -a --checksum --delete --exclude=/assets next/ site/
+echo "$sum" > online.sha256
+rm -rf next build.tar.gz
+echo "online: $sum"
