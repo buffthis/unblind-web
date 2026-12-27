@@ -30,6 +30,9 @@ export function AuthProvider({ children }) {
   const navigate = useNavigate();
   const navigateRef = useRef(navigate);
   navigateRef.current = navigate;
+  const location = useLocation();
+  const locationRef = useRef(location);
+  locationRef.current = location;
 
   const loadCurrentUser = useCallback(async () => {
     const seq = ++loadSeqRef.current;
@@ -56,6 +59,14 @@ export function AuthProvider({ children }) {
     // where the page the user was headed to gets restored. The stash is taken on
     // every load so a stale one never outlives the visit it was made for.
     const pendingReturnTo = takePendingReturnTo();
+    const { pathname, search } = locationRef.current;
+    const params = new URLSearchParams(search);
+    if (pendingReturnTo && pathname === '/login' && !params.has('returnTo')) {
+      // The API sends a cancelled or failed Google login here. The next try needs the
+      // page too, and the login page takes it from the URL.
+      params.set('returnTo', pendingReturnTo);
+      navigateRef.current(`/login?${params}`, { replace: true });
+    }
     (async () => {
       let navigated = false;
       try {
@@ -74,7 +85,7 @@ export function AuthProvider({ children }) {
     })();
   }, [loadCurrentUser]);
 
-  const { pathname } = useLocation();
+  const { pathname } = location;
   useEffect(() => {
     // The stash never holds '/', so leaving it means the restore has landed.
     if (restoringReturnTo && pathname !== '/') setRestoringReturnTo(false);

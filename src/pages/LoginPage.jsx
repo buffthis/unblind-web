@@ -220,13 +220,21 @@ function GoogleIcon() {
   );
 }
 
+// The API sends the browser back with this code when a Google login fails. A login the
+// user cancelled comes back without it.
+const GOOGLE_LOGIN_FAILED = 'google_login_failed';
+
 function LoginPage() {
   const { user, loading, login } = useAuth();
+  const [searchParams] = useSearchParams();
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
-  const [error, setError] = useState('');
+  const [error, setError] = useState(
+    searchParams.get('error') === GOOGLE_LOGIN_FAILED
+      ? 'Google로 로그인하지 못했습니다. 잠시 후 다시 시도해 주세요.'
+      : ''
+  );
   const [submitting, setSubmitting] = useState(false);
-  const [searchParams] = useSearchParams();
   const navigate = useNavigate();
 
   const returnTo = sanitizeReturnTo(searchParams.get('returnTo')) || '/';
